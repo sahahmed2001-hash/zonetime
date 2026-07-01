@@ -1,0 +1,13 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Navbar from '../components/layout/Navbar.astro';
+import AppShell from '../components/app/AppShell';
+import Footer from '../components/layout/Footer.astro';
+
+---
+
+<Layout title="TimeZoneSwitch — Interactive Globe & Time Zone Converter" description="The most intuitive time zone converter with an interactive 3D globe. Click any city to see its time. Convert across zones with our synchronized timeline.">
+  <Navbar />
+  <AppShell client:only="react" />
+  <Footer />
+</Layout>

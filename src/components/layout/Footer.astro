@@ -1,0 +1,79 @@
+---
+const footerLinks = {
+  Product: [
+    { label: "Globe Map", href: "/" },
+    { label: "Time Converter", href: "/converter" },
+    { label: "World Clock", href: "/world-clock" },
+  ],
+  Resources: [
+    { label: "API", href: "#" },
+    { label: "Documentation", href: "#" },
+    { label: "Support", href: "#" },
+  ],
+  Company: [
+    { label: "About", href: "#" },
+    { label: "Careers", href: "#" },
+    { label: "Contact", href: "#" },
+  ],
+  Legal: [
+    { label: "Privacy Policy", href: "#" },
+    { label: "Terms of Service", href: "#" },
+    { label: "Cookie Policy", href: "#" },
+  ],
+};
+---
+
+<footer class="bg-canvas border-t border-hairline py-16">
+  <div class="container-page">
+    {/* Brand */}
+    <div class="mb-10 flex items-center gap-3">
+      <div class="w-8 h-8 rounded-md bg-ink flex items-center justify-center">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10" />
+          <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+          <path d="M2 12h20" />
+        </svg>
+      </div>
+      <div>
+        <div class="text-sm font-semibold text-ink" style="letter-spacing: -0.02em;">
+          TimeZone<span class="text-link">Switch</span>
+        </div>
+        <p class="text-xs text-mute">The world's time, beautifully organized.</p>
+      </div>
+    </div>
+
+    {/* Link columns */}
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-8 mb-10">
+      {Object.entries(footerLinks).map(([label, links]) => (
+        <div>
+          <h3 class="text-xs font-mono uppercase tracking-widest text-mute mb-4 font-medium">
+            {label}
+          </h3>
+          <ul class="space-y-1">
+            {links.map((item) => (
+              <li>
+                <a
+                  href={item.href}
+                  class="block py-1 text-sm text-body hover:text-ink transition-colors duration-200"
+                >
+                  {item.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+
+    {/* Bottom bar */}
+    <div class="border-t border-hairline pt-6 flex flex-col sm:flex-row justify-between items-center gap-2 text-xs text-mute">
+      <span>© 2026 TimeZoneSwitch. All rights reserved.</span>
+      <a
+        href="#"
+        class="text-link hover:text-link-deep transition-colors duration-200"
+      >
+        timezoneswitch.com
+      </a>
+    </div>
+  </div>
+</footer>

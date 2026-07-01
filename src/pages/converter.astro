@@ -1,0 +1,13 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Navbar from '../components/layout/Navbar.astro';
+import ConverterApp from '../components/app/ConverterApp';
+import Footer from '../components/layout/Footer.astro';
+
+---
+
+<Layout title="Time Zone Converter — TimeZoneSwitch" description="Convert time across multiple cities with our synchronized timeline scrubber. Drag to compare, add cities, and find the perfect meeting time.">
+  <Navbar />
+  <ConverterApp client:only="react" />
+  <Footer />
+</Layout>

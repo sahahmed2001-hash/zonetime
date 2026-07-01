@@ -1,0 +1,1 @@
+﻿{"message":"Dev server running at http://localhost:4321 (pid 19904)\n  Network:\n    http://192.168.0.110:4321/\n  Stop:   astro dev stop\n  Status: astro dev status\n  Logs:   astro dev logs","label":"SKIP_FORMAT","level":"info"}

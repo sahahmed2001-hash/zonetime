@@ -1,0 +1,13 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Navbar from '../components/layout/Navbar.astro';
+import WorldClockApp from '../components/app/WorldClockApp';
+import Footer from '../components/layout/Footer.astro';
+
+---
+
+<Layout title="World Clock — TimeZoneSwitch" description="Monitor live time across your favorite cities. Beautiful day/night indicators, real-time ticking, and instant timezone detection.">
+  <Navbar />
+  <WorldClockApp client:only="react" />
+  <Footer />
+</Layout>
