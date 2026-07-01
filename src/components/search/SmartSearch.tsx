@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import type { CityData } from '../../data/cities';
 import {
   searchCities,
@@ -12,6 +13,7 @@ interface SmartSearchProps {
   placeholder?: string;
   className?: string;
   autoFocus?: boolean;
+  variant?: 'default' | 'minimal';
 }
 
 export default function SmartSearch({
@@ -19,14 +21,43 @@ export default function SmartSearch({
   placeholder = 'Search cities…',
   className = '',
   autoFocus = false,
+  variant = 'default',
 }: SmartSearchProps) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<CityData[]>([]);
   const [isOpen, setIsOpen] = useState(false);
+  const [dropdownStyle, setDropdownStyle] = useState<React.CSSProperties>({});
+  
+  const containerRef = useRef<HTMLDivElement>(null);
   const [activeIndex, setActiveIndex] = useState(-1);
 
   const inputRef = useRef<HTMLInputElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
+
+  const updateDropdownPosition = useCallback(() => {
+    if (containerRef.current && isOpen) {
+      const rect = containerRef.current.getBoundingClientRect();
+      setDropdownStyle({
+        position: 'fixed',
+        top: `${rect.bottom + 4}px`,
+        left: `${rect.left}px`,
+        width: `${rect.width}px`,
+        zIndex: 9999, // Render above absolutely everything
+      });
+    }
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    
+    updateDropdownPosition();
+    window.addEventListener('scroll', updateDropdownPosition, true);
+    window.addEventListener('resize', updateDropdownPosition);
+    
+    return () => {
+      window.removeEventListener('scroll', updateDropdownPosition, true);
+      window.removeEventListener('resize', updateDropdownPosition);
+    };
+  }, [isOpen, updateDropdownPosition]);
 
   // Close dropdown on click outside
   useEffect(() => {
@@ -37,6 +68,11 @@ export default function SmartSearch({
         containerRef.current &&
         !containerRef.current.contains(e.target as Node)
       ) {
+        // Also check if they clicked inside the portal
+        const portal = document.getElementById('smart-search-listbox');
+        if (portal && portal.contains(e.target as Node)) {
+          return;
+        }
         setIsOpen(false);
         setActiveIndex(-1);
       }
@@ -109,9 +145,8 @@ export default function SmartSearch({
   // Scroll active item into view
   useEffect(() => {
     if (activeIndex < 0 || !isOpen) return;
-    const activeEl = containerRef.current?.querySelector(
-      `[data-index="${activeIndex}"]`,
-    );
+    const listbox = document.getElementById('smart-search-listbox');
+    const activeEl = listbox?.querySelector(`[data-index="${activeIndex}"]`);
     activeEl?.scrollIntoView({ block: 'nearest' });
   }, [activeIndex, isOpen]);
 
@@ -158,12 +193,13 @@ export default function SmartSearch({
         className="w-full bg-canvas border border-hairline rounded-md px-4 py-2.5 pl-10 text-ink placeholder:text-mute focus:outline-none focus:ring-2 focus:ring-link/30 focus:border-link transition-smooth"
       />
 
-      {/* Dropdown */}
-      {isOpen && results.length > 0 && (
+      {/* Dropdown via Portal */}
+      {isOpen && results.length > 0 && typeof document !== 'undefined' && createPortal(
         <ul
           id="smart-search-listbox"
           role="listbox"
-          className="absolute w-full bg-canvas border border-hairline rounded-md shadow-lg mt-1 max-h-72 overflow-y-auto z-50"
+          className="bg-canvas border border-hairline rounded-md shadow-2xl max-h-72 overflow-y-auto"
+          style={dropdownStyle}
         >
           {results.map((city, index) => {
             const isActive = index === activeIndex;
@@ -177,8 +213,12 @@ export default function SmartSearch({
                 role="option"
                 aria-selected={isActive}
                 data-index={index}
-                className={`px-4 py-3 cursor-pointer flex justify-between items-center gap-3 transition-colors duration-150 ${
+                className={`px-4 py-3 cursor-pointer transition-colors duration-150 ${
                   isActive ? 'bg-canvas-soft-2' : ''
+                } ${
+                  variant === 'minimal' 
+                    ? 'flex flex-col gap-0.5' 
+                    : 'grid grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(160px,2.5fr)_minmax(100px,1.5fr)_auto_auto] gap-x-4 gap-y-1 items-center'
                 }`}
                 onMouseEnter={() => setActiveIndex(index)}
                 onMouseDown={(e) => {
@@ -187,22 +227,34 @@ export default function SmartSearch({
                 }}
                 onClick={() => handleSelect(city)}
               >
-                {/* City info */}
-                <div className="min-w-0">
-                  <span className="font-semibold text-ink">{city.name}</span>
-                  <span className="text-sm text-mute ml-1.5">
-                    {city.country}
-                  </span>
-                </div>
-
-                {/* Time preview */}
-                <div className="text-sm font-mono text-body whitespace-nowrap shrink-0">
-                  {time} <span className="text-mute">{offset}</span>
-                </div>
+                {/* City */}
+                <span className={`font-semibold text-ink truncate ${variant === 'default' ? 'md:whitespace-nowrap md:overflow-hidden md:text-ellipsis' : 'text-base'}`}>
+                  {city.name}
+                </span>
+                
+                {/* Country */}
+                <span className={`text-sm text-mute truncate ${variant === 'default' ? 'row-start-2 col-start-1 md:row-start-1 md:col-start-2' : ''}`}>
+                  {city.country}
+                </span>
+                
+                {variant === 'default' && (
+                  <>
+                    {/* Time */}
+                    <span className="text-right text-sm font-mono text-ink font-medium tabular-nums whitespace-nowrap row-start-1 col-start-2 md:row-start-1 md:col-start-3 min-w-[80px]">
+                      {time}
+                    </span>
+                    
+                    {/* UTC */}
+                    <span className="text-right text-xs font-mono text-mute whitespace-nowrap row-start-2 col-start-2 md:row-start-1 md:col-start-4 min-w-[70px]">
+                      {offset}
+                    </span>
+                  </>
+                )}
               </li>
             );
           })}
-        </ul>
+        </ul>,
+        document.body
       )}
     </div>
   );

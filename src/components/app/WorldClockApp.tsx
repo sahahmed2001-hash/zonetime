@@ -37,7 +37,7 @@ export default function WorldClockApp() {
             <h1 className="text-3xl sm:text-4xl font-semibold text-ink mb-2" style={{ letterSpacing: '-0.03em' }}>
               Time around the world.
             </h1>
-            <p className="text-body text-lg max-w-xl">
+            <p className="text-body text-lg max-w-[36rem]">
               Monitor live time across your favorite cities. Add, remove, and track times that matter to you.
             </p>
           </div>

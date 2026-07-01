@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css'
+import UniverseBackground from '../components/ui/UniverseBackground';
 
 interface Props {
   title?: string;
@@ -43,8 +44,25 @@ const {
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" />
+
+    <!-- Theme Initialization -->
+    <script is:inline>
+      const savedTheme = localStorage.getItem('tz-theme');
+      if (savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.documentElement.classList.add('dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+      }
+      // Enable transitions after initial paint
+      window.addEventListener('load', () => {
+        requestAnimationFrame(() => {
+          document.documentElement.classList.add('theme-loaded');
+        });
+      });
+    </script>
   </head>
   <body class="min-h-screen flex flex-col">
+    <UniverseBackground client:load />
     <slot />
   </body>
 </html>

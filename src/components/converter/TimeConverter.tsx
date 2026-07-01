@@ -16,8 +16,9 @@ interface TimeConverterProps {
 
 /** Find the city matching the user's detected timezone, fallback to New York */
 function detectUserCity(): CityData {
-  if (typeof window === "undefined") {
-    return cities.find((c) => c.id === "new-york")!;
+  const isServer = typeof window === "undefined";
+  if (isServer) {
+    return cities.find((c) => c.id === "new-york-us")!;
   }
   try {
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -26,7 +27,63 @@ function detectUserCity(): CityData {
   } catch {
     // ignore
   }
-  return cities.find((c) => c.id === "new-york")!;
+  return cities.find((c) => c.id === "new-york-us")!;
+}
+
+export function detectDefaultCity(excludeId: string): CityData {
+  const isServer = typeof window === "undefined";
+  if (isServer) {
+    return cities.find((c) => c.id === "new-york-us")!;
+  }
+  const match = cities.find((c) => c.id !== excludeId) || cities[0];
+  return match;
+}
+
+/** Parses a time string (e.g. "12:30 PM", "15:45", "9am", "1230", "930") into a fractional hour float */
+function parseTimeStringToHour(input: string): number | null {
+  const sanitized = input.trim().toLowerCase().replace(/\s+/g, '');
+  
+  // Match hours, minutes, and optional am/pm. Examples: "12:30pm", "9am", "1545", "930"
+  const regex = /^(\d{1,2})(?:[:.]?(\d{2}))?(am|pm)?$/;
+  const match = sanitized.match(regex);
+  if (!match) return null;
+
+  let [_, hStr, mStr, meridiem] = match;
+  let hour = parseInt(hStr, 10);
+  let minute = mStr ? parseInt(mStr, 10) : 0;
+
+  if (isNaN(hour) || isNaN(minute)) return null;
+  if (minute < 0 || minute > 59) return null;
+  
+  if (meridiem) {
+    if (hour < 0 || hour > 12) return null;
+  } else {
+    if (hour < 0 || hour > 23) return null;
+  }
+
+  if (meridiem === 'pm' && hour < 12) hour += 12;
+  if (meridiem === 'am' && hour === 12) hour = 0;
+
+  return hour + (minute / 60);
+}
+
+/** Formats an abstract hour float (0-24) into a display string according to the 12/24h toggle */
+function formatAbstractHour(hourFloat: number, is24Hour: boolean): string {
+  const h = Math.floor(hourFloat);
+  const m = Math.round((hourFloat % 1) * 60);
+  
+  if (is24Hour) {
+    // Preserve 24:00 and standard 24h padding formatting
+    return `${h.toString().padStart(2, "0")}:${m.toString().padStart(2, "0")}`;
+  }
+  
+  const d = new Date();
+  d.setHours(h, m, 0, 0);
+  return d.toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
 }
 
 /** Get the hour (0-23) for a city at a given reference date */
@@ -320,7 +377,13 @@ export default function TimeConverter({ is24Hour }: TimeConverterProps) {
   const [sliderHour, setSliderHour] = useState(12);
   const [showSearch, setShowSearch] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
+  const [isEditingTime, setIsEditingTime] = useState(false);
+  const [editTimeValue, setEditTimeValue] = useState("");
+  const [isHovered, setIsHovered] = useState(false);
   const sliderRef = useRef<HTMLDivElement>(null);
+  const timeInputRef = useRef<HTMLInputElement>(null);
+
+  const isTooltipVisible = isHovered || isDragging || isEditingTime;
 
   // Initialize on mount (SSR-safe)
   useEffect(() => {
@@ -329,8 +392,8 @@ export default function TimeConverter({ is24Hour }: TimeConverterProps) {
     setSliderHour(currentHour);
 
     const homeCity = detectUserCity();
-    const ny = cities.find((c) => c.id === "new-york")!;
-    const london = cities.find((c) => c.id === "london")!;
+    const ny = cities.find((c) => c.id === "new-york-us")!;
+    const london = cities.find((c) => c.id === "london-gb")!;
 
     const initial: CityData[] = [homeCity];
     if (homeCity.id !== ny.id) initial.push(ny);
@@ -425,19 +488,36 @@ export default function TimeConverter({ is24Hour }: TimeConverterProps) {
     setSelectedCities((prev) => prev.filter((c) => c.id !== cityId));
   }, []);
 
-  // Format slider display time
   const sliderDisplayTime = useMemo(() => {
-    const h = Math.floor(sliderHour);
-    const m = Math.round((sliderHour % 1) * 60);
-    if (is24Hour) {
-      return `${h.toString().padStart(2, "0")}:${m.toString().padStart(2, "0")}`;
-    }
-    const suffix = h >= 12 ? "PM" : "AM";
-    const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h;
-    return `${h12}:${m.toString().padStart(2, "0")} ${suffix}`;
+    return formatAbstractHour(sliderHour, is24Hour);
   }, [sliderHour, is24Hour]);
 
   const sliderPercent = (sliderHour / 24) * 100;
+
+  // Auto-focus logic for the time input
+  useEffect(() => {
+    if (isEditingTime && timeInputRef.current) {
+      timeInputRef.current.focus();
+      timeInputRef.current.select();
+    }
+  }, [isEditingTime]);
+
+  const commitTimeEdit = useCallback(() => {
+    if (!isEditingTime) return;
+    const parsed = parseTimeStringToHour(editTimeValue);
+    if (parsed !== null) {
+      setSliderHour(parsed);
+    }
+    setIsEditingTime(false);
+  }, [isEditingTime, editTimeValue]);
+
+  const handleTimeInputKeyDown = useCallback((e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      commitTimeEdit();
+    } else if (e.key === 'Escape') {
+      setIsEditingTime(false);
+    }
+  }, [commitTimeEdit]);
 
   return (
     <div className="w-full">
@@ -455,33 +535,72 @@ export default function TimeConverter({ is24Hour }: TimeConverterProps) {
         </div>
 
         {/* Slider Track */}
-        <div className="relative pt-6 pb-2">
+        <div 
+          className="relative pt-12 pb-2"
+          onMouseEnter={() => setIsHovered(true)}
+          onMouseLeave={() => setIsHovered(false)}
+        >
           {/* Tooltip above thumb */}
           <div
-            className="absolute -top-0 pointer-events-none transition-all duration-100"
+            className={`absolute top-0 flex flex-col items-center ${isEditingTime ? 'z-30' : 'z-20'}`}
             style={{
               left: `${sliderPercent}%`,
               transform: "translateX(-50%)",
+              pointerEvents: isDragging ? 'none' : 'auto',
+              opacity: isTooltipVisible ? 1 : 0,
+              visibility: isTooltipVisible ? 'visible' : 'hidden',
+              transition: isTooltipVisible
+                ? "opacity 0.2s ease-out" 
+                : "opacity 0.2s ease-in 150ms, visibility 0s linear 350ms"
             }}
           >
-            <div
-              className="bg-ink text-on-primary text-xs font-mono font-medium px-2 py-1 rounded-md whitespace-nowrap"
-              style={{
-                boxShadow: "0 4px 12px rgba(0,0,0,0.15)",
-              }}
-            >
-              {sliderDisplayTime}
-            </div>
-            <div
-              className="mx-auto"
-              style={{
-                width: 0,
-                height: 0,
-                borderLeft: "5px solid transparent",
-                borderRight: "5px solid transparent",
-                borderTop: "5px solid var(--color-ink)",
-              }}
-            />
+            {isEditingTime ? (
+              <input
+                ref={timeInputRef}
+                type="text"
+                className="bg-ink text-on-primary text-xs font-mono font-medium px-2.5 py-1 rounded-md text-center outline-none border border-hairline/30 focus:border-link w-[85px]"
+                style={{
+                  boxShadow: "0 4px 12px rgba(0,0,0,0.15)",
+                }}
+                value={editTimeValue}
+                onChange={(e) => {
+                  const inputVal = e.target.value;
+                  // Allow only numbers, colon, space, a, p, m
+                  let val = inputVal.replace(/[^0-9:\sAPMapm]/g, "");
+
+                  // Only auto-format if we are adding characters
+                  if (val.length > editTimeValue.length) {
+                    if (val.length === 3 && /^\d{3}$/.test(val)) {
+                      const firstTwo = parseInt(val.slice(0, 2), 10);
+                      if (firstTwo <= 23) {
+                        val = val.slice(0, 2) + ":" + val.slice(2);
+                      } else {
+                        val = val.slice(0, 1) + ":" + val.slice(1, 3);
+                      }
+                    } else if (val.length === 4 && /^\d{4}$/.test(val)) {
+                      val = val.slice(0, 2) + ":" + val.slice(2);
+                    }
+                  }
+
+                  setEditTimeValue(val);
+                }}
+                onKeyDown={handleTimeInputKeyDown}
+                onBlur={commitTimeEdit}
+              />
+            ) : (
+              <div
+                className="bg-ink text-on-primary text-xs font-mono font-medium px-2.5 py-1 rounded-md whitespace-nowrap cursor-text hover:opacity-90 transition-opacity border border-transparent"
+                onClick={() => {
+                  setIsEditingTime(true);
+                  setEditTimeValue(sliderDisplayTime);
+                }}
+                style={{
+                  boxShadow: "0 4px 12px rgba(0,0,0,0.15)",
+                }}
+              >
+                {sliderDisplayTime}
+              </div>
+            )}
           </div>
 
           {/* Track */}
@@ -544,9 +663,9 @@ export default function TimeConverter({ is24Hour }: TimeConverterProps) {
                 type="button"
                 className="text-xs font-mono text-mute hover:text-ink transition-colors cursor-pointer"
                 onClick={() => setSliderHour(h)}
-                aria-label={`Set to ${h}:00`}
+                aria-label={`Set to ${formatAbstractHour(h, is24Hour)}`}
               >
-                {h.toString().padStart(2, "0")}:00
+                {formatAbstractHour(h, is24Hour)}
               </button>
             ))}
           </div>
@@ -554,7 +673,7 @@ export default function TimeConverter({ is24Hour }: TimeConverterProps) {
       </div>
 
       {/* City Rows */}
-      <div className="space-y-3">
+      <div className="space-y-3 relative z-20">
         {selectedCities.map((city, index) => {
           const cityHour = getCityHour(city, referenceDate);
           const period = getTimePeriod(cityHour);
@@ -576,81 +695,76 @@ export default function TimeConverter({ is24Hour }: TimeConverterProps) {
               }}
             >
               <div className="px-4 py-3 sm:px-5 sm:py-4">
-                <div className="flex items-center justify-between gap-4">
-                  {/* City Info */}
-                  <div className="flex items-center gap-3 min-w-0">
-                    {/* Day/Night indicator */}
-                    <div
-                      className="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-sm"
-                      style={{
-                        background: isDay
-                          ? "linear-gradient(135deg, #fef3c7, #fde68a)"
-                          : "linear-gradient(135deg, #1e1b4b, #312e81)",
-                      }}
-                      aria-label={isDay ? "Daytime" : "Nighttime"}
+                <div className="flex items-center gap-3 sm:gap-4">
+                  {/* Day/Night indicator */}
+                  <div
+                    className="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-sm"
+                    style={{
+                      background: isDay
+                        ? "linear-gradient(135deg, #fef3c7, #fde68a)"
+                        : "linear-gradient(135deg, #1e1b4b, #312e81)",
+                    }}
+                    aria-label={isDay ? "Daytime" : "Nighttime"}
+                  >
+                    {isDay ? "☀️" : "🌙"}
+                  </div>
+
+                  {/* Grid Layout for Text */}
+                  <div className="flex-1 grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_auto_auto] gap-x-3 gap-y-0.5 sm:gap-4 items-center min-w-0">
+                    {/* City (Col 1) */}
+                    <div className="font-semibold text-ink truncate flex items-center gap-2">
+                      <span className="truncate">{city.name}</span>
+                      {index === 0 && (
+                        <span className="text-[10px] font-mono uppercase tracking-wider text-mute bg-canvas-soft border border-hairline rounded-full px-1.5 py-0.5 flex-shrink-0">
+                          Home
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Country (Mobile: R2 C1 | Desktop: R1 C2) */}
+                    <div className="text-sm text-mute truncate row-start-2 col-start-1 sm:row-start-1 sm:col-start-2">
+                      {city.country}
+                    </div>
+
+                    {/* Time (Mobile: R1 C2 | Desktop: R1 C3) */}
+                    <div className="text-right text-ink font-mono font-semibold tabular-nums whitespace-nowrap row-start-1 col-start-2 sm:row-start-1 sm:col-start-3 text-lg sm:text-xl tracking-tight">
+                      {cityTime}
+                    </div>
+
+                    {/* UTC (Mobile: R2 C2 | Desktop: R1 C4) */}
+                    <div className="text-right text-xs text-mute font-mono whitespace-nowrap row-start-2 col-start-2 sm:row-start-1 sm:col-start-4 flex items-center justify-end gap-1.5">
+                      <span
+                        className="w-1.5 h-1.5 rounded-full flex-shrink-0"
+                        style={{ backgroundColor: periodDot }}
+                      />
+                      <span>{utcOffset}</span>
+                      <span className="font-sans">· {periodLabel}</span>
+                    </div>
+                  </div>
+
+                  {/* Remove button (not on home city) */}
+                  {index > 0 ? (
+                    <button
+                      type="button"
+                      className="w-7 h-7 flex-shrink-0 rounded-full flex items-center justify-center text-mute hover:text-ink hover:bg-canvas-soft-2 transition-colors cursor-pointer ml-1"
+                      onClick={() => handleRemoveCity(city.id)}
+                      aria-label={`Remove ${city.name}`}
                     >
-                      {isDay ? "☀️" : "🌙"}
-                    </div>
-
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="font-semibold text-ink truncate">
-                          {city.name}
-                        </span>
-                        {index === 0 && (
-                          <span className="text-[10px] font-mono uppercase tracking-wider text-mute bg-canvas-soft border border-hairline rounded-full px-1.5 py-0.5 flex-shrink-0">
-                            Home
-                          </span>
-                        )}
-                      </div>
-                      <span className="text-sm text-mute truncate block">
-                        {city.country}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Time & Status */}
-                  <div className="flex items-center gap-4 flex-shrink-0">
-                    <div className="text-right">
-                      <div className="text-xl font-mono font-semibold text-ink tracking-tight">
-                        {cityTime}
-                      </div>
-                      <div className="flex items-center gap-2 justify-end mt-0.5">
-                        <span
-                          className="w-1.5 h-1.5 rounded-full flex-shrink-0"
-                          style={{ backgroundColor: periodDot }}
-                        />
-                        <span className="text-xs text-mute font-mono">
-                          {utcOffset}
-                        </span>
-                        <span className="text-xs text-mute">
-                          · {periodLabel}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Remove button (not on home city) */}
-                    {index > 0 && (
-                      <button
-                        type="button"
-                        className="w-7 h-7 rounded-full flex items-center justify-center text-mute hover:text-ink hover:bg-canvas-soft-2 transition-colors cursor-pointer"
-                        onClick={() => handleRemoveCity(city.id)}
-                        aria-label={`Remove ${city.name}`}
+                      <svg
+                        width="14"
+                        height="14"
+                        viewBox="0 0 14 14"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                        strokeLinecap="round"
                       >
-                        <svg
-                          width="14"
-                          height="14"
-                          viewBox="0 0 14 14"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="1.5"
-                          strokeLinecap="round"
-                        >
-                          <path d="M3.5 3.5l7 7M10.5 3.5l-7 7" />
-                        </svg>
-                      </button>
-                    )}
-                  </div>
+                        <path d="M1 1L13 13M1 13L13 1" />
+                      </svg>
+                    </button>
+                  ) : (
+                    <div className="w-7 h-7 flex-shrink-0 ml-1" />
+                  )}
                 </div>
 
                 {/* Day/Night Bar */}

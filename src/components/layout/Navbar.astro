@@ -1,5 +1,6 @@
 ---
 // Navigation component - Astro component (no client JS needed for structure)
+import ThemeToggle from '../ui/ThemeToggle';
 const currentPath = Astro.url.pathname;
 
 const navLinks = [
@@ -42,9 +43,10 @@ const navLinks = [
       ))}
     </div>
 
-    <!-- Right section: Time format toggle slot + GitHub link -->
+    <!-- Right section: Time format toggle slot + Theme toggle + GitHub link -->
     <div class="flex items-center gap-3">
       <slot name="toggle" />
+      <ThemeToggle client:only="react" />
       <a
         href="https://github.com"
         target="_blank"

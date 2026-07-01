@@ -39,7 +39,7 @@ export default function ConverterApp() {
             <h1 className="text-3xl sm:text-4xl font-semibold text-ink mb-2" style={{ letterSpacing: '-0.03em' }}>
               Synchronized time conversion.
             </h1>
-            <p className="text-body text-lg max-w-xl">
+            <p className="text-body text-lg max-w-[36rem]">
               Drag the timeline to compare times across multiple cities. Add your cities and find the perfect meeting time.
             </p>
           </div>

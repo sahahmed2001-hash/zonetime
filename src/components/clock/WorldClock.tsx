@@ -225,7 +225,7 @@ export default function WorldClock({ is24Hour }: WorldClockProps) {
           return (
             <div
               key={city.id}
-              className="card-elevated relative overflow-hidden group transition-smooth"
+              className="card-elevated relative overflow-hidden group transition-smooth h-44 flex flex-col"
               style={{
                 animation: `worldclock-fadein 0.4s ease-out ${index * 0.05}s both`,
               }}
@@ -252,10 +252,10 @@ export default function WorldClock({ is24Hour }: WorldClockProps) {
               )}
 
               {/* Card content */}
-              <div className="relative p-5">
+              <div className="relative p-5 flex flex-col h-full justify-between">
                 {/* Header: city name + day/night icon */}
-                <div className="flex items-center justify-between mb-3">
-                  <div className="min-w-0">
+                <div className="flex items-start justify-between w-full">
+                  <div className="min-w-0 pr-8">
                     <div className="flex items-center gap-1.5">
                       {isLocal && (
                         <HomeIcon className="w-3.5 h-3.5 text-link shrink-0" />
@@ -289,23 +289,25 @@ export default function WorldClock({ is24Hour }: WorldClockProps) {
                   </div>
                 </div>
 
-                {/* Time display */}
-                <div
-                  className="font-mono text-3xl font-bold text-ink tabular-nums leading-none mb-3"
-                  style={{ letterSpacing: '-0.02em' }}
-                >
-                  {formatTime(city.timezone, is24Hour, now)}
-                </div>
+                <div className="flex flex-col mt-auto">
+                  {/* Time display */}
+                  <div
+                    className="font-mono text-3xl font-bold text-ink tabular-nums leading-none mb-3"
+                    style={{ letterSpacing: '-0.02em' }}
+                  >
+                    {formatTime(city.timezone, is24Hour, now)}
+                  </div>
 
-                {/* Footer: date + timezone info */}
-                <div className="flex items-center justify-between text-xs text-mute">
-                  <span>{formatDate(city.timezone, now)}</span>
-                  <span className="font-mono">
-                    {getTimezoneAbbr(city.timezone, now)}{' '}
-                    <span className="opacity-60">
-                      {getUTCOffset(city.timezone, now)}
+                  {/* Footer: date + timezone info */}
+                  <div className="flex items-center justify-between text-xs text-mute gap-2">
+                    <span className="truncate">{formatDate(city.timezone, now)}</span>
+                    <span className="font-mono shrink-0">
+                      {getTimezoneAbbr(city.timezone, now)}{' '}
+                      <span className="opacity-60">
+                        {getUTCOffset(city.timezone, now)}
+                      </span>
                     </span>
-                  </span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -339,6 +341,7 @@ export default function WorldClock({ is24Hour }: WorldClockProps) {
               onSelect={handleAddCity}
               placeholder="Search cities…"
               autoFocus
+              variant="minimal"
             />
           </div>
         ) : (
