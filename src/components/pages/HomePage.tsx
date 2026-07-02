@@ -1,8 +1,9 @@
 import { useState, useEffect, useCallback } from 'react';
 import type { CityData } from '../../data/cities';
-import { cities, formatTime, getUTCOffset, getTimezoneAbbr, formatDate, isDaytime, getDefaultCities } from '../../data/cities';
+import { cities, formatTime, getUTCOffset, getTimezoneAbbr, formatDate, isDaytime } from '../../data/cities';
 import InteractiveGlobe from '../globe/InteractiveGlobe';
 import LiveTime from '../clock/LiveTime';
+import PopularCities from './PopularCities';
 
 interface HomePageProps {
   is24Hour: boolean;
@@ -14,18 +15,12 @@ export default function HomePage({ is24Hour, onToggleFormat }: HomePageProps) {
   const [userTimezone, setUserTimezone] = useState<string>('UTC');
   const [userCity, setUserCity] = useState<CityData | null>(null);
   const [showPopup, setShowPopup] = useState(false);
-  const [quickCities, setQuickCities] = useState<CityData[]>([]);
-
   // Auto-detect user timezone
   useEffect(() => {
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
     setUserTimezone(tz);
     const found = cities.find(c => c.timezone === tz);
     if (found) setUserCity(found);
-
-    // Pick 6 popular cities for quick access
-    const defaults = getDefaultCities().slice(0, 6);
-    setQuickCities(defaults);
   }, []);
 
   // Removed global interval to prevent unnecessary re-renders of the entire page
@@ -43,65 +38,48 @@ export default function HomePage({ is24Hour, onToggleFormat }: HomePageProps) {
 
   return (
     <div className="flex flex-col">
-      {/* Hero Section */}
-      <section className="relative w-full flex flex-col justify-center min-h-[50vh] pt-32 pb-12 overflow-hidden text-center">
-        <div className="container-page relative z-10 flex flex-col items-center">
+      {/* Combined Hero & Globe Section */}
+      <section className="relative w-full h-[95vh] min-h-[800px] flex flex-col items-center justify-start overflow-hidden mx-auto max-w-[1400px] pt-20 md:pt-28">
+        
+        {/* Top Content (Z-10 so it sits above the globe) */}
+        <div className="relative z-10 flex flex-col items-center text-center px-4 w-full">
           {/* Eyebrow badge */}
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-canvas-soft-2/60 backdrop-blur-md border border-hairline mb-8 shadow-sm">
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-canvas-soft-2/60 backdrop-blur-md border border-hairline mb-6 shadow-sm">
             <span className="w-1.5 h-1.5 rounded-full bg-cyan animate-pulse" />
             <span className="text-xs font-mono text-mute tracking-wide">
               GLOBAL TIME. SYNCHRONIZED.
             </span>
           </div>
 
-          {/* Main headline */}
-          <h1
-            className="text-4xl sm:text-5xl md:text-7xl font-semibold text-ink mb-6 max-w-[54rem] mx-auto"
-            style={{ letterSpacing: '-0.04em', lineHeight: '1.1' }}
-          >
-            Coordinate effortlessly across borders with{' '}
-            <span className="text-gradient inline">real-time precision.</span>
+          {/* New Main Headline (elevated from globe heading) */}
+          <h1 className="text-4xl sm:text-5xl md:text-6xl font-semibold text-ink mb-4 max-w-[48rem] mx-auto drop-shadow-sm" style={{ letterSpacing: '-0.03em', lineHeight: '1.1' }}>
+            Explore the World in <span className="text-gradient inline">Real Time</span>
           </h1>
-
-          {/* Subheading */}
-          <p className="text-lg sm:text-xl text-body max-w-[42rem] mx-auto mb-10 drop-shadow-sm">
-            Visualize exact times instantly, convert across zones effortlessly, 
-            and manage global operations with absolute clarity using our interactive Earth.
+          
+          <p className="text-lg md:text-xl text-body max-w-[32rem] mx-auto mb-8 drop-shadow-sm">
+            Drag to rotate and click any major city to view local time data instantly.
           </p>
 
           {/* User's detected time */}
-          <div className="inline-flex items-center gap-4 px-5 py-3 rounded-xl bg-canvas/60 backdrop-blur-xl border border-hairline shadow-lg">
+          <div className="inline-flex items-center gap-4 px-5 py-3 rounded-xl bg-canvas/80 backdrop-blur-xl border border-hairline shadow-[0_8px_30px_rgb(0,0,0,0.12)]">
             <div className="flex items-center gap-2">
               <div className={`w-2.5 h-2.5 rounded-full ${isDaytime(userTimezone) ? 'bg-amber' : 'bg-link'}`} />
-              <span className="text-sm text-body">Your time</span>
+              <span className="text-sm font-medium text-body">Your time</span>
             </div>
             <div className="h-4 w-px bg-hairline" />
             <LiveTime 
               timezone={userTimezone} 
               is24Hour={is24Hour} 
-              className="text-lg font-semibold text-ink font-mono tabular-nums" 
+              className="text-lg font-semibold text-ink font-mono tabular-nums tracking-tight" 
             />
-            <span className="text-xs text-mute font-mono">
+            <span className="text-xs text-mute font-mono font-medium">
               {getTimezoneAbbr(userTimezone)} · {getUTCOffset(userTimezone)}
             </span>
           </div>
         </div>
-      </section>
 
-      {/* Globe Section */}
-      <section className="relative w-full h-[75vh] min-h-[600px] flex flex-col items-center justify-start overflow-hidden mx-auto max-w-[1400px]">
-        {/* Globe Section Heading */}
-        <div className="text-center z-10 mb-4 pt-8 pointer-events-none">
-          <h2 className="text-2xl md:text-3xl font-semibold text-ink mb-2" style={{ letterSpacing: '-0.03em' }}>
-            Explore the World in Real Time
-          </h2>
-          <p className="text-body text-sm md:text-base max-w-[28rem] mx-auto">
-            Drag to rotate and click any major city to view local time data instantly.
-          </p>
-        </div>
-
-        {/* Globe Container */}
-        <div className="absolute inset-0 z-0 pt-24 pb-8 px-4 flex items-center justify-center">
+        {/* Globe Container (fills the lower portion exactly to the bottom edge) */}
+        <div className="absolute inset-x-0 bottom-0 top-[20rem] sm:top-[22rem] md:top-[26rem] z-0 flex items-center justify-center pointer-events-auto">
           <InteractiveGlobe
             onCityClick={handleCityClick}
             is24Hour={is24Hour}
@@ -204,41 +182,7 @@ export default function HomePage({ is24Hour, onToggleFormat }: HomePageProps) {
       </section>
 
       {/* Popular Cities */}
-      <section className="container-page py-16 md:py-24">
-        <div className="flex items-center gap-4 mb-8">
-          <span className="text-sm font-semibold text-ink tracking-wide">Popular Cities</span>
-          <div className="flex-1 h-px bg-hairline" />
-        </div>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-          {quickCities.map((city, idx) => (
-            <button
-              key={city.id}
-              onClick={() => handleCityClick(city)}
-              className="group flex flex-col p-4 rounded-xl bg-canvas border border-hairline shadow-sm hover:shadow-md transition-all duration-300 hover:scale-[1.02] hover:-translate-y-0.5 hover:border-link/30 text-left min-w-0"
-              style={{ animation: `fade-in 0.4s ease-out forwards ${idx * 0.05}s`, opacity: 0 }}
-            >
-              <div className="flex items-center justify-between mb-2 w-full">
-                <span className="text-ink text-sm font-semibold truncate min-w-0 group-hover:text-link transition-colors">
-                  {city.name}
-                </span>
-                <div className={`flex-shrink-0 w-1.5 h-1.5 rounded-full shadow-sm ${isDaytime(city.timezone) ? 'bg-amber' : 'bg-link'}`} />
-              </div>
-              <span className="text-mute text-xs truncate w-full mb-3">{city.country}</span>
-              <div className="mt-auto flex items-end justify-between w-full">
-                <LiveTime 
-                  timezone={city.timezone} 
-                  is24Hour={is24Hour} 
-                  stripSeconds 
-                  className="text-ink font-mono font-medium tabular-nums tracking-tight"
-                />
-                <span className="text-[10px] text-mute font-mono">
-                  {getUTCOffset(city.timezone)}
-                </span>
-              </div>
-            </button>
-          ))}
-        </div>
-      </section>
+      <PopularCities is24Hour={is24Hour} onCityClick={handleCityClick} />
 
       {/* Feature Cards */}
       <section className="container-page py-20">

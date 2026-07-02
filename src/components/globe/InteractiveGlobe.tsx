@@ -516,14 +516,13 @@ export default function InteractiveGlobe({
   const initialZ = useMemo(() => {
     if (typeof window === 'undefined') return 6.5;
     
-    // The container height is defined in HomePage.tsx as: h-[75vh] min-h-[600px] with pt-24 (96px) and pb-8 (32px).
+    // The container height is now much larger, taking up the full hero section
     const canvasWidth = window.innerWidth;
-    const canvasHeight = Math.max(600, window.innerHeight * 0.75) - 128; 
+    const canvasHeight = Math.max(700, window.innerHeight * 0.85); 
     const aspect = canvasWidth / canvasHeight;
     
-    // Base distance of 6.5 provides ~10% vertical padding for the globe (radius 2 + atmosphere).
-    // If portrait mode, we scale the Z distance inversely to the aspect ratio to prevent horizontal clipping.
-    return Math.min(aspect < 1 ? 6.5 / aspect : 6.5, 12);
+    // Base distance of 5.5-6.0 works well for a massive hero globe
+    return Math.min(aspect < 1 ? 5.8 / aspect : 5.8, 12);
   }, []);
 
   return (

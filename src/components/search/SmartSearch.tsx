@@ -36,12 +36,26 @@ export default function SmartSearch({
   const updateDropdownPosition = useCallback(() => {
     if (containerRef.current && isOpen) {
       const rect = containerRef.current.getBoundingClientRect();
-      setDropdownStyle({
-        position: 'fixed',
-        top: `${rect.bottom + 4}px`,
-        left: `${rect.left}px`,
-        width: `${rect.width}px`,
-        zIndex: 9999, // Render above absolutely everything
+      setDropdownStyle((prev) => {
+        const top = `${rect.bottom + 4}px`;
+        const left = `${rect.left}px`;
+        const width = `${rect.width}px`;
+        
+        if (
+          prev.top === top &&
+          prev.left === left &&
+          prev.width === width
+        ) {
+          return prev;
+        }
+        
+        return {
+          position: 'fixed',
+          top,
+          left,
+          width,
+          zIndex: 9999,
+        };
       });
     }
   }, [isOpen]);
